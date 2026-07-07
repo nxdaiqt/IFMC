@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Quản lý hộ trồng rừng FSC</title>
+<meta name="description" content="Ứng dụng quản lý hộ trồng rừng FSC: nhập thông tin lô rừng, hiển thị trên bản đồ vệ tinh Google, nhập lớp ranh giới KML/KMZ/GeoJSON.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="15" fill="#356F55"/>
+        <path d="M16 6c-4 4-7 8-7 12a7 7 0 0014 0c0-4-3-8-7-12z" fill="#C9A24B"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Quản lý hộ trồng rừng FSC</h1>
+        <span>Bản đồ lô rừng &amp; hồ sơ chủ rừng</span>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="num" id="statCount">0</div><div class="lbl">Lô rừng</div></div>
+      <div class="stat"><div class="num" id="statArea">0.00</div><div class="lbl">Tổng diện tích (ha)</div></div>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="sidebar">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="form">+ Thêm / Sửa lô</button>
+        <button class="tab-btn" data-tab="list">Danh sách lô</button>
+      </div>
+
+      <!-- FORM TAB -->
+      <div class="tab-panel active" id="tab-form">
+        <div class="form-error" id="formError"></div>
+        <form id="plotForm">
+          <div class="section-label">Thông tin lô rừng</div>
+          <div class="field">
+            <label>Mã lô rừng *</label>
+            <input type="text" id="f_maLo" placeholder="VD: G242C" required>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Diện tích (ha) *</label>
+              <input type="number" step="0.01" min="0" id="f_dienTich" placeholder="2.17" required>
+            </div>
+            <div class="field">
+              <label>Năm trồng *</label>
+              <input type="number" min="1990" max="2100" id="f_namTrong" placeholder="2016" required>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Loài cây *</label>
+              <input type="text" id="f_loaiCay" list="loaiCayList" placeholder="Keo" required>
+              <datalist id="loaiCayList">
+                <option value="Keo lai"><option value="Keo tai tượng"><option value="Bạch đàn">
+                <option value="Thông"><option value="Tràm"><option value="Quế">
+                <option value="Cao su"><option value="Sao đen"><option value="Dầu rái">
+              </datalist>
+            </div>
+            <div class="field">
+              <label>Mật độ (cây/ha)</label>
+              <input type="number" min="0" id="f_matDo" placeholder="1600">
+            </div>
+          </div>
+
+          <div class="section-label">Thông tin chủ rừng</div>
+          <div class="field">
+            <label>Họ và tên *</label>
+            <input type="text" id="f_hoTen" placeholder="Lê Thị Hạnh" required>
+          </div>
+          <div class="field">
+            <label>Địa chỉ</label>
+            <input type="text" id="f_diaChi" placeholder="Thôn ..., xã ..., huyện ...">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Giới tính</label>
+              <select id="f_gioiTinh">
+                <option value="">-- Chọn --</option>
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Dân tộc</label>
+              <input type="text" id="f_danToc" list="danTocList" placeholder="Kinh">
+              <datalist id="danTocList">
+                <option value="Kinh"><option value="Tày"><option value="Thái"><option value="Mường">
+                <option value="Khmer"><option value="Nùng"><option value="H'Mông"><option value="Dao">
+                <option value="Gia Rai"><option value="Ê Đê"><option value="Ba Na"><option value="Xơ Đăng">
+                <option value="Cơ Tu"><option value="Vân Kiều">
+              </datalist>
+            </div>
+          </div>
+          <div class="field">
+            <label>Số điện thoại</label>
+            <input type="tel" id="f_dienThoai" placeholder="09xxxxxxxx">
+          </div>
+          <div class="field">
+            <label>Mã số Giấy CNQSDĐ</label>
+            <input type="text" id="f_maCNQSD" placeholder="Số phát hành / số vào sổ">
+          </div>
+
+          <div class="section-label">Tọa độ lô rừng (X = Kinh độ, Y = Vĩ độ)</div>
+          <div id="coordRows"></div>
+          <div class="coord-actions">
+            <button type="button" class="btn-ghost" id="btnAddRow">+ Thêm điểm</button>
+            <button type="button" class="btn-ghost" id="btnPickMap">📍 Chọn điểm trên bản đồ</button>
+          </div>
+          <div class="hint">1 điểm → hiển thị dạng chấm tọa độ. Từ 3 điểm trở lên → vẽ thành ranh giới lô (đa giác). Khi bật "Chọn điểm trên bản đồ", nhấp vào bản đồ để thêm từng điểm theo thứ tự.</div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="btnSubmit">Lưu lô rừng</button>
+            <button type="button" class="btn-cancel" id="btnCancelEdit" style="display:none;">Hủy sửa</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- LIST TAB -->
+      <div class="tab-panel" id="tab-list">
+        <div class="io-row">
+          <button class="btn-ghost" id="btnExport">⬇ Xuất JSON</button>
+          <label class="btn-ghost" style="text-align:center;">⬆ Nhập JSON
+            <input type="file" id="importFile" accept=".json" style="display:none;">
+          </label>
+        </div>
+        <div class="search-box">
+          <input type="text" id="searchBox" placeholder="Tìm theo mã lô hoặc tên chủ rừng...">
+        </div>
+        <div id="plotList"></div>
+      </div>
+    </aside>
+
+    <div class="map-wrap">
+      <div id="map"></div>
+      <button class="fab" id="fabLayers" title="Thêm lớp ranh giới">🗂</button>
+      <div class="layer-panel" id="layerPanel">
+        <h3>Lớp ranh giới bổ sung</h3>
+        <label class="upload-lbl">
+          Tải lên KML / KMZ / GeoJSON
+          <input type="file" id="boundaryFile" accept=".kml,.kmz,.geojson,.json,.gpkg" multiple>
+        </label>
+        <div id="layerItems"></div>
+        <div class="gpkg-note">Lưu ý: định dạng GeoPackage (.gpkg) chưa thể đọc trực tiếp trên trình duyệt. Vui lòng dùng QGIS để xuất sang GeoJSON hoặc KML (Export &gt; Save Features As) rồi tải lên tại đây.</div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
